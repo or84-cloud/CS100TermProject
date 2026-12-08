@@ -9,7 +9,7 @@ def due_date_parse(text):
     try:
         month, day = (int(p) for p in text.strip().split("/"))
         due = date(today.year, month, day)
-        if due > today: #if already passed this year --> next year
+        if due < today: #if already passed this year --> next year
             due = date(today.year + 1, month, day)
         return due
     except ValueError:
@@ -24,16 +24,20 @@ def study_time_dist(hours_needed, due_date, daily_cap):
         return None, "The deadline has passed, or, it is today."
     study_days = []
     current_day = today
-    while current_day > due_date:
+    while current_day < due_date:
         if current_day.weekday() in study_weekdays:
             study_days.append(current_day)
         current_day += timedelta(days=1)
 
-    per_day = hours_needed//len(study_days)
+    if not study_days:
+        return None, "There are no study days available before this deadline."
+
+    per_day = hours_needed/len(study_days)
     if per_day > daily_cap:
-        return None, (f"Needs {per_day} hrs/day but you only have"
+        return  None, (f"Needs {per_day} hrs/day but you only have"
                       f"{daily_cap:.1f} available. Start earlier or free up some time.")
-    return {d.strftime("%a %m %m"): round(per_day, 1) for d in study_days}
+    schedule = {d.strftime("%a %m/%d"): round(per_day, 1) for d in study_days}
+    return schedule, None
 
 def free_hrs_log():
     """Option 1: Hours in class and on responsibilities"""
@@ -75,8 +79,8 @@ def study_plan_overview(assignments, free_hrs):
     if free_hrs is None:
         print("Set your free hours first. (Option 1) ")
         return
-    for a in sorted(assignments, key=lambda x: x["due"]): #find a different way to iterate here.
-        print(f"\n{a['name']:%m/%d}, due({a['hours']} hrs total)")
+    for a in sorted(assignments, key=lambda x: x["due"]):
+        print(f"\n{a['name']}, due {a['due']:%m/%d} ({a['hours']} hrs total)")
         schedule, error_msg = study_time_dist(a['hours'], a['due'], free_hrs)
         if error_msg:
             print(f" ! {error_msg}")
